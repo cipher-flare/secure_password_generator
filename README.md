@@ -233,3 +233,4 @@ SecurePasswordGenerator/
 
 This project is intended for educational use. Adapt freely for your own coursework or security demos.
 "# secure_password_generator" 
+"# secure_password_generator" 
