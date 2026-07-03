@@ -1,236 +1,207 @@
-# 🔐 Secure Password Generator
+# Secure Password Generator
 
-A modern, self-hosted web application that creates **cryptographically secure passwords** with a polished dark UI, real-time entropy analysis, crack-time estimation, and per-password auditing. Generation runs locally in the browser via the **Web Crypto API**; a Flask backend provides a parallel API and serves the assets.
+A web-based, cryptographically secure password generator with entropy analysis, crack-time estimation, a local password auditor, and an on-device history (no server-side storage).
+
+The UI runs in the browser; all generation and auditing happens client-side. The Flask backend is a thin wrapper that also exposes a JSON API for programmatic use.
 
 > The previous version of this project was a single-file Tkinter desktop app. It is preserved under [`archive/`](archive/) for reference.
 
 ---
 
-## ✨ Features
+## Features
 
-### Core (preserved from the Tkinter version)
-- **Length control** — 4 to 128 characters, validated.
-- **Character categories** — Uppercase, Lowercase, Numbers, Special Characters.
-- **Multiple passwords at once** — generate 1 – 50 in a single click.
-- **Category guarantee** — every selected character set is guaranteed to appear at least once.
-- **Cryptographically secure** — Web Crypto API in the browser, Python `secrets` module on the server.
-- **Strength indicator** — Weak / Medium / Strong / Very Strong with color coding.
-- **Copy to clipboard** with a 30-second auto-clear (defense-in-depth).
-- **Password history** stored in `localStorage` (never sent to a server).
-
-### New — cybersecurity-tool polish
-- **Live entropy preview** that updates as you drag the length slider.
-- **Crack-time estimator** in human-readable buckets (Instant → Centuries), based on 10 B guesses/sec.
-- **NIST SP 800-63B-style 0-8 strength bar** with explicit reasoning.
-- **zxcvbn-lite auditor** — flags keyboard rows, repeats, sequences, and common leet passwords.
-- **"Audit my password" mode** — type any password to get detailed feedback.
-- **Breach-check stub** — computes a local SHA-1 prefix and shows what a real HaveIBeenPwned k-anonymity call would look like (no network call by default).
-- **Per-password regenerate** — re-roll a single result without re-running the whole batch.
-- **Avoid ambiguous characters** option (`0OoIl1|`).
-- **Export / import history** as JSON.
-- **Masked history with click-to-reveal**, `CONFIDENTIAL` watermark.
-- **Keyboard shortcuts** — `G` to generate, `C` to copy first result, `?` for hints.
-- **Auto-blur** when the tab is hidden for >30 s (kiosk-safe).
-- **Dark modern UI** — custom palette, grid backdrop, gradient primary button, monospaced password output, focus rings, accessible skip link, `prefers-reduced-motion` support.
-- **Hardened headers** — CSP `default-src 'self'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
-- **Offline-capable** — no CDNs, no external fonts, no telemetry.
+- **Cryptographic randomness** — `crypto.getRandomValues` in the browser and Python's `secrets` on the server, with rejection sampling to avoid modulo bias.
+- **Configurable generation** — length 4–128, batch size 1–50, four character categories (uppercase, lowercase, numbers, special), and an "avoid ambiguous" filter that strips `0/O`, `1/l/I`, brackets, quotes, etc.
+- **Category guarantee** — every selected category appears at least once in the output.
+- **Strength analysis** — 4-tier label (Weak / Medium / Strong / Very Strong) and a NIST SP 800-63B-inspired 0–8 score with a visual bar.
+- **Entropy & crack-time** — Shannon-style entropy (`H = L · log₂(pool)`) and a human-readable time-to-crack estimate at 10 billion guesses/sec.
+- **Password auditor** — paste your own password to get length, category, repetition, sequence, keyboard-row, and common-leet warnings, plus a SHA-1 prefix computed locally (the actual k-anonymity lookup against `api.pwnedpasswords.com` is wired as a stub).
+- **Local history** — passwords you copy or save are stored in `localStorage` (key `spg.history.v1`, capped at 200 entries). Export to JSON, import from JSON, or clear.
+- **Clipboard safety** — copies are auto-cleared from the clipboard after 30 s; results also auto-wipe from the DOM after 30 s when the tab is hidden.
+- **Keyboard shortcuts** — `G` generate, `C` copy first, `?` show hint.
+- **Hardened HTTP** — strict CSP (self-hosted only), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` lockdown, 64 KB request cap.
 
 ---
 
-## 🧩 Modules Used
+## Project structure
 
-### Backend (Python)
-| Module             | Purpose |
-| ------------------ | ------- |
-| `flask`            | HTTP server and templating |
-| `password_core`    | Pure password generation, validation, strength, entropy logic (no Flask import) |
-| `secrets`          | Cryptographically secure RNG (server-side generator) |
-| `string`           | Character set constants |
-| `re`               | Input validation and strength classification |
-| `math`             | Entropy calculation (`log2`) |
-| `os`               | Environment-driven config (host/port/version) |
+```
+SecurePasswordGenerator/
+├── app.py                       # Flask app factory, routes, security headers
+├── password_core.py             # Pure Python generation, validation, entropy
+├── requirements.txt
+├── _verify_core.py              # One-off test harness for password_core.py
+├── templates/
+│   ├── index.html               # Single-page UI
+│   └── _icons_sprite.html       # SVG icon sprite (included by index.html)
+├── static/
+│   ├── css/
+│   │   ├── main.css             # Theme variables, layout, header, tips
+│   │   └── components.css       # Cards, form controls, strength bar, toasts, modal
+│   ├── js/
+│   │   ├── app.js               # Bootstrap
+│   │   ├── crypto.js            # Web Crypto-backed generator
+│   │   ├── strength.js          # Entropy, NIST score, zxcvbn-lite auditor
+│   │   ├── history.js           # localStorage CRUD + JSON import/export
+│   │   └── ui.js                # DOM wiring, toasts, modal, clipboard
+│   └── img/
+│       └── favicon.svg
+└── archive/
+    ├── main.py                  # Original Tkinter desktop app (preserved)
+    └── generated_passwords.txt  # Sample output from the Tkinter version
+```
 
-### Frontend (vanilla, no build step)
-| Module       | Purpose |
-| ------------ | ------- |
-| Web Crypto API (`crypto.getRandomValues`, `crypto.subtle.digest`) | Secure RNG and SHA-1 |
-| ES Modules   | `crypto.js`, `strength.js`, `history.js`, `ui.js`, `app.js` |
-| CSS custom properties | Theme + responsive layout |
-| `navigator.clipboard` | Copy-to-clipboard (with `execCommand` fallback) |
-| `localStorage` | Password history persistence |
+`archive/` is preserved for reference only — the shipped app does not depend on it.
 
 ---
 
-## ▶️ How to Run
-
-> **Requirements:** Python 3.8 or newer.
-
-1. **Install dependencies:**
-
-   ```bash
-   cd SecurePasswordGenerator
-   pip install -r requirements.txt
-   ```
-
-2. **Start the server:**
-
-   ```bash
-   python app.py
-   ```
-
-3. **Open in your browser:**
-
-   ```
-   http://127.0.0.1:5000
-   ```
-
-The status pill in the header turns green when the Flask API is reachable. The app fully works **even when the API is down** — generation falls back to the browser's Web Crypto API automatically.
-
-### Environment variables (all optional)
-
-| Variable       | Default       | Purpose |
-| -------------- | ------------- | ------- |
-| `HOST`         | `127.0.0.1`   | Bind address |
-| `PORT`         | `5000`        | Port |
-| `FLASK_DEBUG`  | `0`           | Set to `1` for Flask debug mode |
-| `APP_VERSION`  | `1.0.0`       | Shown in the header badge |
-
-### Optional: server-side generation
-
-The app generates in the browser by default. To call the Python API directly:
+## Quick start
 
 ```bash
-curl -X POST http://127.0.0.1:5000/api/generate \
-  -H "Content-Type: application/json" \
-  -d '{"length": 20, "count": 3, "categories": ["uppercase", "lowercase", "numbers", "special"]}'
+# from the project root
+python -m venv .venv
+.venv\Scripts\activate            # Windows
+# source .venv/bin/activate       # macOS / Linux
+pip install -r requirements.txt
+python app.py
+```
+
+Open http://127.0.0.1:5000/.
+
+Environment variables (all optional):
+
+| Variable      | Default      | Purpose                                    |
+|---------------|--------------|--------------------------------------------|
+| `HOST`        | `127.0.0.1`  | Bind address                               |
+| `PORT`        | `5000`       | Bind port                                  |
+| `FLASK_DEBUG` | `0`          | Set to `1` for debug mode + auto-reload    |
+| `APP_VERSION` | `1.0.0`      | Shown in the UI header version badge       |
+
+---
+
+## HTTP API
+
+All endpoints return JSON. Errors come back as `{"error": "..."}` with a 4xx/5xx status.
+
+### `GET /api/health`
+
+Liveness probe.
+
+```json
+{ "status": "ok" }
+```
+
+### `POST /api/generate`
+
+Request body:
+
+```json
+{
+  "length": 16,
+  "count": 1,
+  "categories": ["uppercase", "lowercase", "numbers", "special"],
+  "avoid_ambiguous": false
+}
 ```
 
 Response:
 
 ```json
 {
-  "passwords": ["aH7$kQ2pZrT9nL4xB3c", "..."],
+  "passwords": ["aB3$kQ9..."],
   "stats": [
-    { "length": 20, "entropy_bits": 131.7, "crack_time": "Centuries upon centuries", "strength": "Very Strong" }
+    {
+      "length": 16,
+      "uppercase": 4, "lowercase": 5, "digits": 4, "special": 3,
+      "unique_chars": 14,
+      "entropy_bits": 103.2,
+      "crack_time": "Centuries upon centuries",
+      "strength": "Very Strong"
+    }
   ]
 }
 ```
 
-Other endpoints:
+Validation: `length ∈ [4, 128]`, `count ∈ [1, 50]`, at least one known category.
 
-| Method | Path             | Purpose |
-| ------ | ---------------- | ------- |
-| `GET`  | `/`              | Renders the SPA |
-| `GET`  | `/api/health`    | `{"status": "ok"}` liveness probe |
-| `POST` | `/api/generate`  | Generate passwords (see above) |
-| `POST` | `/api/strength`  | Audit a password — body: `{"password": "...", "categories": [...]}` |
+### `POST /api/strength`
+
+Request body:
+
+```json
+{ "password": "hunter2", "categories": ["uppercase", "lowercase", "numbers", "special"] }
+```
+
+Response: a single stats object (same shape as the elements of `stats` above).
 
 ---
 
-## 🖼️ Screenshots
+## Core module (`password_core.py`)
 
-> _Add screenshots here after running the app._
+Pure Python, no web framework dependencies. Re-usable from any front end.
 
-```
-+--------------------------------------------------------------------+
-|  🔐  Secure Password Generator                          ● API online |
-|      Cryptographically secure password generation, locally ...     |
-|                                                                    |
-|  +---------------------- Generator -----------------------------+  |
-|  | Password length     [========================]====]   16    |  |
-|  | Live entropy: 75.2 bits                                       |  |
-|  | Number of passwords [ 3 ]    1 – 50                           |  |
-|  | Character categories                                         |  |
-|  | [x] Uppercase  [x] Lowercase  [x] Numbers  [ ] Special        |  |
-|  | [ ] Avoid ambiguous (0/O, 1/l/I)                             |  |
-|  | [⚙ Generate]  [📋 Copy all]  [⬇ Download .txt]  [✖ Clear]     |  |
-|  +---------------------------------------------------------------+  |
-|                                                                    |
-|  +------- Strength analysis ------+   +----- History ------+       |
-|  | Strength      Very Strong      |   | CONFIDENTIAL       |       |
-|  | Entropy       131.7 bits       |   | (click to reveal)  |       |
-|  | Crack time    Centuries        |   |                    |       |
-|  | NIST score    ████████░░ 7/8   |   +--------------------+       |
-|  +-------------------------------+                                  |
-+--------------------------------------------------------------------+
+```python
+from password_core import (
+    CHAR_SETS, AMBIGUOUS_CHARS,
+    generate_password, validate_inputs,
+    password_stats, calculate_strength,
+    calculate_entropy, estimate_crack_time, pool_size,
+)
+
+# 16-char password with all four categories
+pwd = generate_password(16, ["uppercase", "lowercase", "numbers", "special"])
+stats = password_stats(pwd, ["uppercase", "lowercase", "numbers", "special"])
 ```
 
-Drop PNG/JPG files into a `screenshots/` folder and reference them like:
+Algorithm:
 
-```markdown
-![Main UI](screenshots/main.png)
-```
+1. Seed one mandatory character from each selected category.
+2. Fill the remaining slots from the union pool using `secrets.choice`.
+3. Shuffle with `secrets.SystemRandom` so the seeded characters are randomly positioned.
+
+When `avoid_ambiguous=True`, the seed for each category is drawn from that category's pool with ambiguous characters removed, falling back to the union pool for any category that becomes empty.
 
 ---
 
-## 🛡️ Password Safety Tips
+## Verifying the core
 
-- ✔ Never reuse passwords across sites.
-- ✔ Use a unique password for every account.
-- ✔ Minimum **12 characters** recommended.
-- ✔ Never share passwords over email, chat, or SMS.
-- ✔ Use a reputable password manager (Bitwarden, 1Password, …).
-- ✔ Enable two-factor authentication wherever possible.
-- ✔ Watch for breaches via HaveIBeenPwned and rotate exposed credentials.
+`_verify_core.py` is a one-off test harness (gitignored) that exercises validation, the category guarantee across many length/category combinations, the entropy formula, crack-time monotonicity, the strength classifier, and the shape of `password_stats`. It exits non-zero on any failure.
 
----
-
-## 🔐 Threat Model / Security Notes
-
-- **No telemetry, no analytics.** This app makes no third-party requests.
-- **No server-side storage of passwords.** Generated passwords are never written to disk; only the client chooses what to keep in `localStorage`.
-- **Hardened HTTP headers** — CSP locks resources to `'self'`, `X-Frame-Options: DENY` prevents clickjacking, `Referrer-Policy: no-referrer` keeps URL secrets out of referral chains, `Permissions-Policy` disables unused browser features.
-- **Clipboard auto-clear** — 30 s after a copy, the clipboard is overwritten with an empty string (best-effort; the browser may not allow it without HTTPS).
-- **Auto-blur** — leaving the tab for >30 s clears any visible passwords from the DOM.
-- **Breach check is local-only** — the SHA-1 prefix is computed in your browser. A real deployment would POST the prefix to `https://api.pwnedpasswords.com/range/<prefix>` and compare suffixes (k-anonymity). This is **not** enabled by default.
-- **CSRF** — there are no state-changing endpoints that depend on cookies, so the surface is limited to the same-origin SPA.
-- **XSS** — CSP forbids inline scripts; all DOM construction uses `textContent` rather than `innerHTML` for user-controlled strings.
-
----
-
-## 📁 Project Structure
-
-```
-SecurePasswordGenerator/
-├── app.py                       # Flask entry point + routes
-├── password_core.py             # Pure logic (generate, validate, strength, entropy)
-├── requirements.txt
-├── README.md
-├── .gitignore
-├── archive/                     # Old Tkinter project, preserved for reference
-│   ├── main.py
-│   └── generated_passwords.txt
-├── templates/
-│   └── index.html
-└── static/
-    ├── css/
-    │   ├── main.css             # Layout + theme variables
-    │   └── components.css       # Cards, buttons, strength bar, toasts, modal
-    ├── js/
-    │   ├── app.js               # Entry point
-    │   ├── ui.js                # DOM wiring, validation, toasts, modal, clipboard
-    │   ├── crypto.js            # Browser-side secure RNG + generator
-    │   ├── strength.js          # Entropy, crack-time, NIST, zxcvbn-lite, SHA-1
-    │   └── history.js           # localStorage CRUD + JSON import/export
-    └── img/
-        └── favicon.svg
+```bash
+python _verify_core.py
 ```
 
 ---
 
-## 🚀 Future Improvements
+## Browser crypto (`static/js/crypto.js`)
 
-- Optional WebAuthn-based "unlock history" — require a fingerprint/USB key to reveal saved passwords.
-- Optional end-to-end encrypted history export (AES-GCM with a user passphrase).
-- HaveIBeenPwned live check behind a user opt-in toggle.
-- Internationalisation (i18n) — pull all strings into a JSON dictionary.
-- Dark / Light theme toggle.
-- Optional Vite build for hashed asset filenames and tree-shaking.
+Mirrors the Python generator using the Web Crypto API. Uses a rejection-sampling loop (largest multiple of `max` that fits in 2³²) so all `Uint32` outputs are uniformly distributed across `[0, max)`. The Fisher–Yates shuffle is also backed by `crypto.getRandomValues`.
+
+## Strength & audit (`static/js/strength.js`)
+
+- `calculateStrength(pwd)` — Weak / Medium / Strong / Very Strong, same heuristic as the Python side.
+- `calculateEntropy(pwd, pool)` and `estimateCrackTime(bits)`.
+- `nistScore(pwd)` — 0–8 score inspired by NIST SP 800-63B: points for category diversity, length thresholds at 8/12/15, and a deduction for obvious patterns.
+- `analyzePassword(pwd)` — returns `[{type, message}]` of `warn` / `suggestion` / `positive` feedback covering length, category mix, repetition (`(.)\1{2,}`), numeric/alpha sequences, common keyboard rows, and a small blocklist of common leet fragments.
+- `sha1Hex(str)` — SHA-1 via `crypto.subtle.digest` (used by the "Check SHA-1 prefix" button; the actual range lookup against HIBP is stubbed).
+
+## History (`static/js/history.js`)
+
+Stored in `localStorage` under `spg.history.v1`. Capped at 200 entries. De-dupes by password value. `importJSON` merges by password and ignores entries without a non-empty string `password`.
 
 ---
 
-## 📄 License
+## Security notes
 
-This project is intended for educational use. Adapt freely for your own coursework or security demos.
-"# secure_password_generator" 
-"# secure_password_generator" 
+- **Randomness**: client uses `crypto.getRandomValues`; server uses `secrets`. Both rejection-sample to eliminate modulo bias.
+- **No external requests**: CSP locks `default-src`, `script-src`, `style-src`, `img-src`, `font-src`, and `connect-src` to `'self'`. The HIBP range lookup is intentionally stubbed and would need to be enabled with an explicit `connect-src` exception.
+- **No telemetry**: history never leaves the browser; the audit input never leaves the browser; the server never logs the password value.
+- **Clipboard**: copied passwords are auto-cleared from the clipboard after 30 s.
+- **Tab hidden**: results are wiped from the DOM after 30 s of the tab being hidden (defense-in-depth for kiosk demos).
+- **Request cap**: 64 KB max request body.
+
+---
+
+## License
+
+Personal project. No license file is included — treat as all rights reserved unless a license is added later.
